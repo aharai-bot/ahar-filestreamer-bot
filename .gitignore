@@ -1,0 +1,36 @@
+# Binaries
+/fsb
+/fsb.exe
+/cmd/fsb/fsb
+/cmd/fsb/fsb.exe
+*.exe
+*.dll
+*.so
+*.test
+
+# Local config / secrets
+.env
+*.env
+!fsb.sample.env
+
+# Runtime data (sessions, sqlite, link store)
+/data/
+data/
+*.session
+*.session-journal
+*.db
+*.db-journal
+*.sqlite
+*.sqlite3
+
+# Build / release output
+/dist/
+/build/
+bin/
+
+# Editor / OS
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+*.swp

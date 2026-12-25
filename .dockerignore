@@ -1,0 +1,6 @@
+.git
+data
+logs
+fsb.env
+*.session
+cookies.txt

@@ -1,0 +1,17 @@
+name: Ahar File Streamer
+
+services:
+  fsb-run:
+    build: .
+    image: fsb:latest
+    container_name: fsb
+    restart: always
+    volumes:
+      - ./logs:/app/logs
+      - ./data:/app/data
+      - ./fsb.env:/app/fsb.env
+    ports:
+      - "${PORT:-8038}:${PORT:-8038}"
+    env_file:
+      - path: ./fsb.env
+        required: true
