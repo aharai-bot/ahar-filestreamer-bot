@@ -61,7 +61,7 @@ func T(lang, key string, args ...any) string {
 var table = map[string]map[string]string{
 	"en": {
 		"welcome_title": "👋 Hey %s!",
-		"welcome_body":  "Welcome to %s ⚡\n\nSend me any file, video, audio, photo or document and I'll instantly give you a direct download & streaming link.\n\n⬇️ Or paste a YouTube / Instagram / TikTok link to download it. Try /search too.",
+		"welcome_body":  "Welcome to %s ⚡\n\nSend me any file, video, audio, photo or document and I'll instantly give you a direct download & streaming link.\n\n⬇️ Or paste a YouTube / Instagram / TikTok link to download it. Try /search, or /tools for everything.",
 		"welcome_hint":  "Just send a file to begin — or tap a button below.",
 		"send_file":     "📎 Send me any file, video, audio, photo or document and I'll give you a direct link.\n\nSee /help for everything else.",
 		"unknown_cmd":   "🤔 Unknown command. Send /help to see what I can do.",

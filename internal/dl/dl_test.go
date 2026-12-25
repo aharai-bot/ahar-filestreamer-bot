@@ -26,7 +26,7 @@ func TestCookiesFetchedEveryTime(t *testing.T) {
 	defer s.Close()
 	t.Setenv("COOKIES_URL", s.URL)
 	for range 2 {
-		p, err := fetchCookies(context.Background(), t.TempDir())
+		p, err := fetchCookies(context.Background(), t.TempDir(), "COOKIES_URL")
 		if err != nil {
 			t.Fatal(err)
 		}

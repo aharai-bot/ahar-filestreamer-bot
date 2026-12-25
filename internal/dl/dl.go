@@ -24,7 +24,7 @@ import (
 const MaxBytes = int64(1990) << 20
 
 // Qualities are the choices offered to users.
-var Qualities = []string{"best", "1080", "720", "480", "360", "mp3"}
+var Qualities = []string{"best", "2160", "1440", "1080", "720", "480", "360", "mp3"}
 
 // Valid reports whether q is one of Qualities.
 func Valid(q string) bool {
@@ -56,8 +56,8 @@ func CheckURL(raw string) error {
 
 // fetchCookies downloads a fresh cookie file into dir. It is called before every
 // yt-dlp run. It returns "" with no error when COOKIES_URL is not set.
-func fetchCookies(ctx context.Context, dir string) (string, error) {
-	src := os.Getenv("COOKIES_URL")
+func fetchCookies(ctx context.Context, dir, source string) (string, error) {
+	src := os.Getenv(source)
 	if src == "" {
 		return "", nil
 	}
@@ -135,9 +135,13 @@ func run(ctx context.Context, onLine func(string), name string, args ...string) 
 	return nil
 }
 
-func baseArgs(ctx context.Context, dir string) ([]string, error) {
+func baseArgs(ctx context.Context, dir string, link ...string) ([]string, error) {
 	args := []string{"--ignore-config", "--no-warnings", "--js-runtimes", "node", "--socket-timeout", "30", "--retries", "5"}
-	cookies, err := fetchCookies(ctx, dir)
+	source := "COOKIES_URL"
+	if len(link) > 0 && strings.Contains(link[0], "instagram.com") && os.Getenv("INSTAGRAM_COOKIES_URL") != "" {
+		source = "INSTAGRAM_COOKIES_URL"
+	}
+	cookies, err := fetchCookies(ctx, dir, source)
 	if err != nil {
 		return nil, err
 	}
@@ -148,14 +152,15 @@ func baseArgs(ctx context.Context, dir string) ([]string, error) {
 }
 
 // Download saves one video or audio file into dir and returns its path.
-func Download(ctx context.Context, dir, link, quality string, progress func(string)) (string, error) {
-	args, err := baseArgs(ctx, dir)
+func Download(ctx context.Context, dir, link, quality string, progress func(Progress)) (string, error) {
+	args, err := baseArgs(ctx, dir, link)
 	if err != nil {
 		return "", err
 	}
 	args = append(args, "--no-playlist", "--restrict-filenames", "--newline", "--progress", "--no-simulate",
 		"--max-filesize", strconv.FormatInt(MaxBytes, 10),
-		"--progress-template", "download:PROG %(progress._percent_str)s · %(progress._speed_str)s · ETA %(progress._eta_str)s",
+		"--progress-template", "download:PROG %(progress.downloaded_bytes)s %(progress.total_bytes,progress.total_bytes_estimate)s %(progress.speed)s %(progress.eta)s %(info.vcodec)s",
+		"--progress-template", "postprocess:POST %(progress.postprocessor)s",
 		"--print", "after_move:FILE %(filepath)s",
 		"-o", filepath.Join(dir, "%(title).80s_%(id)s.%(ext)s"))
 	switch quality {
@@ -171,9 +176,22 @@ func Download(ctx context.Context, dir, link, quality string, progress func(stri
 		if v, ok := strings.CutPrefix(l, "FILE "); ok {
 			file = v
 		} else if v, ok := strings.CutPrefix(l, "PROG "); ok {
-			progress(strings.Join(strings.Fields(v), " "))
+			progress(parseProgress(v))
+		} else if strings.HasPrefix(l, "POST ") {
+			progress(Progress{Stage: "⚙️ Processing (merge / convert)"})
 		}
 	}, "yt-dlp", append(args, "--", link)...)
+	// YouTube bot checks: retry once with other player clients
+	if err != nil && (strings.Contains(err.Error(), "not a bot") || strings.Contains(err.Error(), "needs to be reloaded")) {
+		args = append(args, "--extractor-args", "youtube:player_client=tv,web_embedded,mweb")
+		err = run(ctx, func(l string) {
+			if v, ok := strings.CutPrefix(l, "FILE "); ok {
+				file = v
+			} else if v, ok := strings.CutPrefix(l, "PROG "); ok {
+				progress(parseProgress(v))
+			}
+		}, "yt-dlp", append(args, "--", link)...)
+	}
 	if err != nil {
 		return "", err
 	}
@@ -211,7 +229,7 @@ func List(ctx context.Context, dir, target string, n int) ([]Entry, error) {
 }
 
 // Torrent downloads a magnet or .torrent link with aria2c and returns the files.
-func Torrent(ctx context.Context, dir, link string, progress func(string)) ([]string, error) {
+func Torrent(ctx context.Context, dir, link string, progress func(Progress)) ([]string, error) {
 	if !strings.HasPrefix(link, "magnet:?") {
 		if err := CheckURL(link); err != nil {
 			return nil, err
@@ -219,7 +237,7 @@ func Torrent(ctx context.Context, dir, link string, progress func(string)) ([]st
 	}
 	err := run(ctx, func(l string) {
 		if strings.HasPrefix(l, "[#") {
-			progress(strings.Trim(l, "[]"))
+			progress(parseAria(l))
 		}
 	}, "aria2c", "--no-conf", "--dir="+dir, "--seed-time=0", "--summary-interval=5",
 		"--bt-stop-timeout=300", "--console-log-level=warn", "--follow-torrent=mem", "--", link)
